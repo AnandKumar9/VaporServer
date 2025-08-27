@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Vapor SSE Test</title>
+</head>
+<body>
+  <h1>Server-Sent Events Demo</h1>
+  <div id="controls">
+    <button id="startBtn">Test Server Side Events</button>
+    <button id="stopBtn">Stop</button>
+  </div>
+  <pre id="log"></pre>
+
+  <script>
+    const htmlLogSection = document.getElementById("log");
+    const htmlStartButton = document.getElementById("startBtn");
+    const htmlStopButton = document.getElementById("stopBtn");
+
+    htmlStartButton.disabled = false;
+    htmlStopButton.disabled = true;
+
+    let sseEventSource = null;
+    let stopOnOneEvent = false;
+    
+    function writeToWebpage(msg) {
+      htmlLogSection.textContent += msg + "\n";
+    }
+
+    function connectWithSSE() {
+      if (sseEventSource) {
+        sseEventSource.close();
+        writeToWebpage("Previous connection closed, reconnecting...");
+      }
+      sseEventSource = new EventSource("http://localhost:8080/events");
+
+      sseEventSource.onopen = () => {
+        htmlStartButton.disabled = true;
+        htmlStopButton.disabled = false;
+        writeToWebpage("SSE connection opened");
+      }
+
+      sseEventSource.onmessage = (e) => { 
+        writeToWebpage("message: " + e.data);
+      }
+
+      sseEventSource.addEventListener("tick", (e) => {
+        writeToWebpage("tick: " + e.data);
+        if (stopOnOneEvent) {
+          writeToWebpage("SSE connection automatically closed after one event");
+          sseEventSource.close();
+          htmlStartButton.disabled = false;
+          htmlStopButton.disabled = true;
+        }
+      });
+
+      sseEventSource.onerror = (e) => {
+        writeToWebpage("SSE error (check server/logs)");
+        htmlStartButton.disabled = false;
+        htmlStopButton.disabled = true;
+      }
+    }
+
+    function disconnectFromSSE() {
+      if (sseEventSource) {
+        sseEventSource.close();
+        writeToWebpage("SSE connection stopped by user");
+        sseEventSource = null;
+        htmlStartButton.disabled = false;
+        htmlStopButton.disabled = true;
+      } else {
+        writeToWebpage("No active SSE connection to stop");
+      }
+    }
+    
+    htmlStartButton.addEventListener("click", connectWithSSE);
+    htmlStopButton.addEventListener("click", disconnectFromSSE);
+  </script>
+</body>
+</html>
